@@ -1,0 +1,86 @@
+services:
+  # 1. Reverse Proxy (voorbeeld met Caddy - zeer licht en automatische HTTPS)
+  reverse-proxy:
+    image: caddy:2.8.4-alpine
+    container_name: reverse-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infrastructure/reverse-proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - proxy_net
+
+  # 2. Statische Infopagina (HTML + Tailwind CSS via Nginx)
+  info-page:
+    build:
+      context: ./services/info-page
+      dockerfile: Dockerfile
+    image: ghcr.io/jouw-gebruikersnaam/devops-info:1.0.0
+    container_name: info-page
+    restart: unless-stopped
+    networks:
+      - proxy_net
+
+  # 3. Eigen Applicatie - Frontend (Vue.js via Nginx)
+  app-frontend:
+    build:
+      context: ./services/custom-app/frontend
+      dockerfile: Dockerfile
+    image: ghcr.io/jouw-gebruikersnaam/devops-frontend:1.0.0
+    container_name: app-frontend
+    restart: unless-stopped
+    networks:
+      - proxy_net
+
+  # 4. Eigen Applicatie - Backend (.NET 8 Web API)
+  app-backend:
+    build:
+      context: ./services/custom-app/backend
+      dockerfile: Dockerfile
+    image: ghcr.io/jouw-gebruikersnaam/devops-backend:1.0.0
+    container_name: app-backend
+    restart: unless-stopped
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=app-db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT}
+    depends_on:
+      app-db:
+        condition: service_healthy
+    networks:
+      - proxy_net
+      - backend_net
+
+  # 5. Database (PostgreSQL - volledig afgeschermd van het internet)
+  app-db:
+    image: postgres:16.4-alpine
+    container_name: app-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend_net
+
+networks:
+  proxy_net:
+    driver: bridge
+  backend_net:
+    driver: bridge
+    internal: true  # Zorgt ervoor dat de database geen toegang tot/van buitenaf heeft
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:

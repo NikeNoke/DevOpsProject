@@ -1,0 +1,15 @@
+{
+    email {$ACME_EMAIL}
+}
+
+info.{$DOMAIN} {
+    reverse_proxy info-page:80
+}
+
+app.{$DOMAIN} {
+    reverse_proxy app-frontend:80
+}
+
+api.{$DOMAIN} {
+    reverse_proxy app-backend:8080
+}

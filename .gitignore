@@ -1,0 +1,32 @@
+# Environment variables & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+acme.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+.vscode/
+
+
+# Node / Vue
+node_modules/
+dist/
+npm-debug.log*
+.vite/
+
+# Backups & Data volumes
+data/
+backups/*.sql
+backups/*.tar.gz

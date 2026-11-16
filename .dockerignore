@@ -1,0 +1,14 @@
+.git
+.github
+.gitignore
+.env
+.env.*
+README.md
+LICENSE
+**/node_modules
+**/bin
+**/obj
+**/dist
+**/.vs
+**/.vscode
+**/.idea
