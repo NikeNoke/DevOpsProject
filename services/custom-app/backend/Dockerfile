@@ -2,9 +2,9 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Kopieer csproj en restore dependencies (optimaliseert Docker layer caching)
-COPY ["*.csproj", "./"]
-RUN dotnet restore
+# Kopieer csproj en restore dependencies
+COPY ["CustomApp.Api.csproj", "./"]
+RUN dotnet restore "CustomApp.Api.csproj"
 
 # Kopieer de rest van de code en compileer
 COPY . .

@@ -1,9 +1,14 @@
 services:
-  # 1. Reverse Proxy (voorbeeld met Caddy - zeer licht en automatische HTTPS)
+  # ==========================================
+  # 1. REVERSE PROXY (CADDY - AUTOMATISCHE HTTPS)
+  # ==========================================
   reverse-proxy:
     image: caddy:2.8.4-alpine
     container_name: reverse-proxy
     restart: unless-stopped
+    environment:
+      - DOMAIN=${DOMAIN}
+      - ACME_EMAIL=${ACME_EMAIL}
     ports:
       - "80:80"
       - "443:443"
@@ -14,39 +19,43 @@ services:
     networks:
       - proxy_net
 
-  # 2. Statische Infopagina (HTML + Tailwind CSS via Nginx)
+  # ==========================================
+  # 2. STATISCHE INFOPAGINA (HTML + TAILWIND + NGINX)
+  # ==========================================
   info-page:
     build:
       context: ./services/info-page
       dockerfile: Dockerfile
-    image: ghcr.io/jouw-gebruikersnaam/devops-info:1.0.0
+    image: ghcr.io/nikenoke/info-page:latest
     container_name: info-page
     restart: unless-stopped
     networks:
       - proxy_net
 
-  # 3. Eigen Applicatie - Frontend (Vue.js via Nginx)
+  # ==========================================
+  # 3. EIGEN APPLICATIE (ABONNEMENTENTRACKER)
+  # ==========================================
   app-frontend:
     build:
       context: ./services/custom-app/frontend
       dockerfile: Dockerfile
-    image: ghcr.io/jouw-gebruikersnaam/devops-frontend:1.0.0
+    image: ghcr.io/nikenoke/custom-app-frontend:latest
     container_name: app-frontend
     restart: unless-stopped
     networks:
       - proxy_net
 
-  # 4. Eigen Applicatie - Backend (.NET 8 Web API)
   app-backend:
     build:
       context: ./services/custom-app/backend
       dockerfile: Dockerfile
-    image: ghcr.io/jouw-gebruikersnaam/devops-backend:1.0.0
+    image: ghcr.io/nikenoke/custom-app-backend:latest
     container_name: app-backend
     restart: unless-stopped
     environment:
       - ConnectionStrings__DefaultConnection=Host=app-db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT}
+      - Jwt__Secret=${JWT_SECRET}
     depends_on:
       app-db:
         condition: service_healthy
@@ -54,7 +63,73 @@ services:
       - proxy_net
       - backend_net
 
-  # 5. Database (PostgreSQL - volledig afgeschermd van het internet)
+  # ==========================================
+  # 4. STATUS MONITORING (UPTIME KUMA)
+  # ==========================================
+  uptime-kuma:
+    image: louislam/uptime-kuma:1.23.16
+    container_name: uptime-kuma
+    restart: unless-stopped
+    volumes:
+      - uptime_kuma_data:/app/data
+    networks:
+      - proxy_net
+
+  # ==========================================
+  # 5. BOOKMARKS & READ-IT-LATER (KARAKEEP)
+  # ==========================================
+  karakeep:
+    image: ghcr.io/karakeep-app/karakeep:${KARAKEEP_VERSION}
+    container_name: karakeep
+    restart: unless-stopped
+    environment:
+      - MEILI_ADDR=http://karakeep-meilisearch:7700
+      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY}
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+      - NEXTAUTH_URL=https://bookmarks.${DOMAIN}
+      - DATA_DIR=/data
+    volumes:
+      - karakeep_data:/data
+    depends_on:
+      - karakeep-meilisearch
+    networks:
+      - proxy_net
+      - karakeep_net
+
+  karakeep-meilisearch:
+    image: getmeili/meilisearch:v1.11.3
+    container_name: karakeep-meilisearch
+    restart: unless-stopped
+    environment:
+      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY}
+      - MEILI_NO_ANALYTICS=true
+    volumes:
+      - karakeep_meili:/meili_data
+    networks:
+      - karakeep_net
+
+  # ==========================================
+  # 6. LIBRARY / BOEKENTRACKER (RYOT)
+  # ==========================================
+  ryot:
+    image: ignisda/ryot:v10
+    container_name: ryot
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@app-db:5432/${RYOT_DB_NAME}
+      - SERVER_ADMIN_ACCESS_TOKEN=${RYOT_ADMIN_ACCESS_TOKEN}
+      - FRONTEND_URL=https://books.${DOMAIN}
+      - TZ=${TZ}
+    depends_on:
+      app-db:
+        condition: service_healthy
+    networks:
+      - proxy_net
+      - backend_net
+
+  # ==========================================
+  # 7. CENTRALE POSTGRESQL DATABASE (INTERN NETWERK)
+  # ==========================================
   app-db:
     image: postgres:16.4-alpine
     container_name: app-db
@@ -65,6 +140,7 @@ services:
       - POSTGRES_DB=${POSTGRES_DB}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -78,9 +154,15 @@ networks:
     driver: bridge
   backend_net:
     driver: bridge
-    internal: true  # Zorgt ervoor dat de database geen toegang tot/van buitenaf heeft
+    internal: true
+  karakeep_net:
+    driver: bridge
+    internal: true
 
 volumes:
   caddy_data:
   caddy_config:
   postgres_data:
+  uptime_kuma_data:
+  karakeep_data:
+  karakeep_meili:

@@ -1,11 +1,14 @@
 # Build stage
-FROM node:20.17.0-alpine AS build
+FROM node:22-slim AS build
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm install
+COPY package.json ./
+RUN npm install --legacy-peer-deps && npm install --no-save @rolldown/binding-linux-x64-gnu @rollup/rollup-linux-x64-gnu
 
-COPY . .
+COPY index.html tsconfig*.json vite.config.* *.d.ts ./
+COPY src ./src
+COPY public ./public
+
 RUN npm run build
 
 # Production stage met Nginx

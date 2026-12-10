@@ -1,0 +1,1 @@
+CREATE DATABASE ryot_db;

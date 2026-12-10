@@ -1,15 +1,28 @@
 {
     email {$ACME_EMAIL}
+    local_certs
 }
 
 info.{$DOMAIN} {
     reverse_proxy info-page:80
 }
 
-app.{$DOMAIN} {
+subs.{$DOMAIN} {
     reverse_proxy app-frontend:80
 }
 
 api.{$DOMAIN} {
     reverse_proxy app-backend:8080
+}
+
+status.{$DOMAIN} {
+    reverse_proxy uptime-kuma:3001
+}
+
+bookmarks.{$DOMAIN} {
+    reverse_proxy karakeep:3000
+}
+
+books.{$DOMAIN} {
+    reverse_proxy ryot:8000
 }
