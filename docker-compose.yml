@@ -26,7 +26,7 @@ services:
     build:
       context: ./services/info-page
       dockerfile: Dockerfile
-    image: ghcr.io/nikenoke/info-page:latest
+    image: ghcr.io/nikenoke/info-page:${APP_VERSION}
     container_name: info-page
     restart: unless-stopped
     networks:
@@ -39,7 +39,7 @@ services:
     build:
       context: ./services/custom-app/frontend
       dockerfile: Dockerfile
-    image: ghcr.io/nikenoke/custom-app-frontend:latest
+    image: ghcr.io/nikenoke/custom-app-frontend:${APP_VERSION}
     container_name: app-frontend
     restart: unless-stopped
     networks:
@@ -49,7 +49,7 @@ services:
     build:
       context: ./services/custom-app/backend
       dockerfile: Dockerfile
-    image: ghcr.io/nikenoke/custom-app-backend:latest
+    image: ghcr.io/nikenoke/custom-app-backend:${APP_VERSION}
     container_name: app-backend
     restart: unless-stopped
     environment:
