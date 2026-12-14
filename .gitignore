@@ -30,3 +30,5 @@ npm-debug.log*
 data/
 backups/*.sql
 backups/*.tar.gz
+
+infrastructure/auth/users.yml

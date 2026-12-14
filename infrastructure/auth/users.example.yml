@@ -1,0 +1,5 @@
+users:
+  thomas_example:
+    displayname: Thomas_example
+    password: 'PASTE_HASH_HERE'
+    email: thomas@example.com
