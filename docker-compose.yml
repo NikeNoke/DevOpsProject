@@ -186,6 +186,7 @@ services:
       - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
       - NEXTAUTH_URL=https://bookmarks.${DOMAIN}
       - DATA_DIR=/data
+      - DISABLE_SIGNUPS=${DISABLE_SIGNUPS:-false}
     volumes:
       - karakeep_data:/data
     depends_on:
@@ -218,6 +219,7 @@ services:
       - SERVER_ADMIN_ACCESS_TOKEN=${RYOT_ADMIN_ACCESS_TOKEN}
       - FRONTEND_URL=https://books.${DOMAIN}
       - TZ=${TZ}
+      - USERS_ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-true}
     depends_on:
       app-db:
         condition: service_healthy

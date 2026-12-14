@@ -5,7 +5,7 @@
 *.pem
 *.key
 acme.json
-
+logins.md
 # OS files
 .DS_Store
 Thumbs.db
@@ -29,6 +29,6 @@ npm-debug.log*
 # Backups & Data volumes
 data/
 backups/*.sql
-backups/*.tar.gz
-
+backups/*.tar.gz.enc
+logs/
 infrastructure/auth/users.yml

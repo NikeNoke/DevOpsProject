@@ -2,26 +2,56 @@
 <html lang="nl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DevOps Self-Hosted Setup</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root{color-scheme:dark}
+        body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.5}
+        h1,h2{color:#38bdf8}
+        table{width:100%;border-collapse:collapse}
+        td,th{border-bottom:1px solid #334155;padding:.4rem;text-align:left;vertical-align:top}
+        pre{background:#1e293b;padding:1rem;border-radius:8px;overflow-x:auto}
+    </style>
 </head>
-<body class="bg-slate-900 text-slate-100 font-sans antialiased">
-    <div class="max-w-4xl mx-auto py-12 px-6">
-        <header class="border-b border-slate-700 pb-6 mb-8">
-            <h1 class="text-3xl font-bold text-sky-400">Self-Hosted Infrastructuur</h1>
-            <p class="text-slate-400 mt-2">Overzicht van diensten, netwerkarchitectuur en automatisering.</p>
-        </header>
-        <section class="grid gap-6 md:grid-cols-2">
-            <div class="bg-slate-800 p-6 rounded-lg border border-slate-700">
-                <h2 class="text-xl font-semibold text-white mb-2">Architectuur</h2>
-                <p class="text-slate-300 text-sm">Al het verkeer komt binnen via HTTPS op poort 443 en wordt door onze reverse proxy verdeeld over interne Docker-netwerken.</p>
-            </div>
-            <div class="bg-slate-800 p-6 rounded-lg border border-slate-700">
-                <h2 class="text-xl font-semibold text-white mb-2">Tech Stack</h2>
-                <p class="text-slate-300 text-sm">.NET 8 Web API, Vue.js, PostgreSQL, Nginx en geautomatiseerd via GitHub Actions.</p>
-            </div>
-        </section>
-    </div>
+<body>
+<h1>Self-hosted infrastructuur</h1>
+<p>Alles draait in Docker Compose op mijn eigen pc en is publiek bereikbaar via HTTPS met Tailscale Funnel.</p>
+
+<h2>Diensten</h2>
+<table>
+    <tr><th>Adres</th><th>Dienst</th><th>Waarom</th><th>Toegang</th></tr>
+    <tr><td>info.</td><td>Deze pagina (Nginx)</td><td>Uitleg van de setup</td><td>publiek</td></tr>
+    <tr><td>auth.</td><td>Authelia</td><td>Eén login voor alles</td><td>login</td></tr>
+    <tr><td>subs.</td><td>Eigen app: Vue + .NET 10 + PostgreSQL</td><td>Zicht op wat mijn abonnementen kosten</td><td>SSO</td></tr>
+    <tr><td>status.</td><td>Uptime Kuma</td><td>Zien of alle diensten online zijn</td><td>SSO</td></tr>
+    <tr><td>bookmarks.</td><td>Karakeep + Meilisearch</td><td>Links bewaren en doorzoeken</td><td>SSO</td></tr>
+    <tr><td>books.</td><td>Ryot + PostgreSQL</td><td>Boeken en media bijhouden</td><td>SSO</td></tr>
+</table>
+
+<h2>Schema</h2>
+<pre>
+internet
+   | HTTPS
+ts-auth, ts-info, ts-subs, ts-status, ts-bookmarks, ts-books   (Tailscale Funnel)
+   | HTTP, Docker-netwerk proxy_net
+Caddy  --forward_auth-->  Authelia
+   |
+info-page, app-frontend --/api--> app-backend, uptime-kuma, karakeep, ryot
+   |
+backend_net (intern):  app-backend, ryot --> PostgreSQL
+karakeep_net (intern): karakeep --> Meilisearch
+</pre>
+
+<h2>Beveiliging</h2>
+<ul>
+    <li>Geen open poorten op de pc of router; Caddy is enkel binnen Docker bereikbaar.</li>
+    <li>Single sign-on met Authelia (gebruikersnaam en wachtwoord, geen 2FA).</li>
+    <li>Databases en zoekindex zitten op interne netwerken.</li>
+    <li>Secrets staan in <code>.env</code> en <code>users.yml</code>, niet in Git.</li>
+</ul>
+
+<h2>Backup en automatisering</h2>
+<p><code>backup.sh</code> maakt dumps van beide databases en een kopie van de data van Uptime Kuma, Karakeep en Authelia, versleuteld met AES-256. <code>restore.sh</code> zet ze terug.</p>
+<p>Deployen gebeurt met <code>docker compose up -d --build</code>. GitHub Actions bouwt de eigen images en publiceert ze op GHCR.</p>
 </body>
 </html>
