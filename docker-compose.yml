@@ -1,4 +1,81 @@
+x-tailscale: &tailscale
+  image: tailscale/tailscale:v1.106.4
+  restart: unless-stopped
+  depends_on:
+    - reverse-proxy
+  networks:
+    - proxy_net
+
+x-tailscale-env: &tailscale-env
+  TS_AUTHKEY: ${TS_AUTHKEY}
+  TS_STATE_DIR: /var/lib/tailscale
+  TS_SERVE_CONFIG: /config/serve.json
+  TS_AUTH_ONCE: "true"
+
 services:
+  # ==========================================
+  # TAILSCALE FUNNEL (one public HTTPS name per service)
+  # ==========================================
+  ts-auth:
+    <<: *tailscale
+    container_name: ts-auth
+    environment:
+      <<: *tailscale-env
+      TS_HOSTNAME: auth
+    volumes:
+      - ./infrastructure/tailscale:/config:ro
+      - ts_auth:/var/lib/tailscale
+
+  ts-info:
+    <<: *tailscale
+    container_name: ts-info
+    environment:
+      <<: *tailscale-env
+      TS_HOSTNAME: info
+    volumes:
+      - ./infrastructure/tailscale:/config:ro
+      - ts_info:/var/lib/tailscale
+
+  ts-subs:
+    <<: *tailscale
+    container_name: ts-subs
+    environment:
+      <<: *tailscale-env
+      TS_HOSTNAME: subs
+    volumes:
+      - ./infrastructure/tailscale:/config:ro
+      - ts_subs:/var/lib/tailscale
+
+  ts-status:
+    <<: *tailscale
+    container_name: ts-status
+    environment:
+      <<: *tailscale-env
+      TS_HOSTNAME: status
+    volumes:
+      - ./infrastructure/tailscale:/config:ro
+      - ts_status:/var/lib/tailscale
+
+  ts-bookmarks:
+    <<: *tailscale
+    container_name: ts-bookmarks
+    environment:
+      <<: *tailscale-env
+      TS_HOSTNAME: bookmarks
+    volumes:
+      - ./infrastructure/tailscale:/config:ro
+      - ts_bookmarks:/var/lib/tailscale
+
+  ts-books:
+    <<: *tailscale
+    container_name: ts-books
+    environment:
+      <<: *tailscale-env
+      TS_HOSTNAME: books
+    volumes:
+      - ./infrastructure/tailscale:/config:ro
+      - ts_books:/var/lib/tailscale
+
   # ==========================================
   # 1. REVERSE PROXY (CADDY - AUTOMATISCHE HTTPS)
   # ==========================================
@@ -8,10 +85,10 @@ services:
     restart: unless-stopped
     environment:
       - DOMAIN=${DOMAIN}
-      - ACME_EMAIL=${ACME_EMAIL}
-    ports:
-      - "80:80"
-      - "443:443"
+    # Only reachable inside Docker; no ports are opened on the host
+    expose:
+      - "80"
+      - "443"
     volumes:
       - ./infrastructure/reverse-proxy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -181,6 +258,12 @@ networks:
     internal: true
 
 volumes:
+  ts_auth:
+  ts_info:
+  ts_subs:
+  ts_status:
+  ts_bookmarks:
+  ts_books:
   caddy_data:
   caddy_config:
   authelia_data:

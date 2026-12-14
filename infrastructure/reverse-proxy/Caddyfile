@@ -1,6 +1,9 @@
 {
-    email {$ACME_EMAIL}
-    local_certs
+    auto_https off
+    servers {
+        # Trust X-Forwarded-* headers from the Tailscale containers
+        trusted_proxies static private_ranges
+    }
 }
 
 (auth) {
@@ -10,35 +13,30 @@
     }
 }
 
-auth.{$DOMAIN} {
+http://auth.{$DOMAIN} {
     reverse_proxy authelia:9091
 }
 
-info.{$DOMAIN} {
+http://info.{$DOMAIN} {
     reverse_proxy info-page:80
 }
 
-subs.{$DOMAIN} {
+http://subs.{$DOMAIN} {
     import auth
     reverse_proxy app-frontend:80
 }
 
-api.{$DOMAIN} {
-    import auth
-    reverse_proxy app-backend:8080
-}
-
-status.{$DOMAIN} {
+http://status.{$DOMAIN} {
     import auth
     reverse_proxy uptime-kuma:3001
 }
 
-bookmarks.{$DOMAIN} {
+http://bookmarks.{$DOMAIN} {
     import auth
     reverse_proxy karakeep:3000
 }
 
-books.{$DOMAIN} {
+http://books.{$DOMAIN} {
     import auth
     reverse_proxy ryot:8000
 }
