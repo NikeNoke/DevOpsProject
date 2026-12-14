@@ -1,41 +1,103 @@
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
-
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
+builder.Services.AddDbContext<Db>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+// Create the tables; retry while the database is still starting
+for (var attempt = 1; ; attempt++)
 {
-    app.MapOpenApi();
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<Db>().Database.EnsureCreated();
+        break;
+    }
+    catch (Exception) when (attempt < 10)
+    {
+        Thread.Sleep(3000);
+    }
 }
 
-app.UseHttpsRedirection();
+app.MapGet("/health", async (Db db) =>
+    await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503));
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+var api = app.MapGroup("/api/subscriptions");
 
-app.MapGet("/weatherforecast", () =>
+api.MapGet("/", (Db db) => db.Subscriptions.OrderBy(s => s.Name).ToListAsync());
+
+api.MapGet("/summary", async (Db db) =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    var active = await db.Subscriptions.Where(s => s.Active).ToListAsync();
+    var monthly = active.Sum(s => s.Monthly);
+    return new
+    {
+        Monthly = Math.Round(monthly, 2),
+        Yearly = Math.Round(monthly * 12, 2),
+        Count = active.Count,
+        Categories = active.GroupBy(s => s.Category)
+            .Select(g => new { Name = g.Key, Monthly = Math.Round(g.Sum(s => s.Monthly), 2) })
+            .OrderByDescending(c => c.Monthly)
+    };
+});
+
+api.MapPost("/", async (Input input, Db db) =>
+{
+    if (input.Error() is { } error) return Results.BadRequest(error);
+    var sub = new Subscription();
+    input.CopyTo(sub);
+    db.Add(sub);
+    await db.SaveChangesAsync();
+    return Results.Created($"/api/subscriptions/{sub.Id}", sub);
+});
+
+api.MapPut("/{id:int}", async (int id, Input input, Db db) =>
+{
+    if (input.Error() is { } error) return Results.BadRequest(error);
+    var sub = await db.Subscriptions.FindAsync(id);
+    if (sub is null) return Results.NotFound();
+    input.CopyTo(sub);
+    await db.SaveChangesAsync();
+    return Results.Ok(sub);
+});
+
+api.MapDelete("/{id:int}", async (int id, Db db) =>
+    await db.Subscriptions.Where(s => s.Id == id).ExecuteDeleteAsync() > 0
+        ? Results.NoContent()
+        : Results.NotFound());
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+record Input(string? Name, string? Category, decimal Price, bool Yearly, bool Active)
 {
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    public string? Error() =>
+        string.IsNullOrWhiteSpace(Name) || Name.Length > 100 ? "Name is required (max 100 characters)."
+        : Category?.Length > 50 ? "Category is too long (max 50 characters)."
+        : Price < 0 || Price > 100000 ? "Price must be between 0 and 100000."
+        : null;
+
+    public void CopyTo(Subscription s)
+    {
+        s.Name = Name!.Trim();
+        s.Category = string.IsNullOrWhiteSpace(Category) ? "Other" : Category.Trim();
+        s.Price = Price;
+        s.Yearly = Yearly;
+        s.Active = Active;
+    }
+}
+
+class Subscription
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Category { get; set; } = "Other";
+    public decimal Price { get; set; }
+    public bool Yearly { get; set; }
+    public bool Active { get; set; }
+    public decimal Monthly => Yearly ? Price / 12 : Price;
+}
+
+class Db(DbContextOptions<Db> options) : DbContext(options)
+{
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
 }
