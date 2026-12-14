@@ -21,11 +21,11 @@
 <table>
     <tr><th>Adres</th><th>Dienst</th><th>Waarom</th><th>Toegang</th></tr>
     <tr><td>info.</td><td>Deze pagina (Nginx)</td><td>Uitleg van de setup</td><td>publiek</td></tr>
-    <tr><td>auth.</td><td>Authelia</td><td>Eén login voor alles</td><td>login</td></tr>
-    <tr><td>subs.</td><td>Eigen app: Vue + .NET 10 + PostgreSQL</td><td>Zicht op wat mijn abonnementen kosten; elke gebruiker ziet enkel zijn eigen lijst</td><td>SSO</td></tr>
-    <tr><td>status.</td><td>Uptime Kuma</td><td>Zien of alle diensten online zijn</td><td>SSO</td></tr>
-    <tr><td>bookmarks.</td><td>Karakeep + Meilisearch</td><td>Links bewaren en doorzoeken (inloggen in Karakeep werkt momenteel niet)</td><td>SSO</td></tr>
-    <tr><td>books.</td><td>Ryot + PostgreSQL</td><td>Boeken en media bijhouden</td><td>SSO</td></tr>
+    <tr><td>auth.</td><td>Authelia</td><td>Gedeelde toegangslaag voor alle beveiligde diensten</td><td>login</td></tr>
+    <tr><td>subs.</td><td>Eigen app: Vue + .NET 10 + PostgreSQL</td><td>Zicht op wat mijn abonnementen kosten; elke gebruiker ziet enkel zijn eigen lijst</td><td>Authelia</td></tr>
+    <tr><td>status.</td><td>Uptime Kuma</td><td>Zien of alle diensten online zijn</td><td>Authelia + Kuma</td></tr>
+    <tr><td>bookmarks.</td><td>Karakeep + Meilisearch</td><td>Links bewaren en doorzoeken (<strong>werkt niet</strong>: inloggen en registreren mislukken)</td><td>Authelia + Karakeep</td></tr>
+    <tr><td>books.</td><td>Ryot + PostgreSQL</td><td>Boeken en media bijhouden (<strong>deels</strong>: zoeken geeft niets, zelf items aanmaken werkt)</td><td>Authelia + Ryot</td></tr>
 </table>
 
 <h2>Schema</h2>
@@ -45,7 +45,7 @@ karakeep_net (intern): karakeep --> Meilisearch
 <h2>Beveiliging</h2>
 <ul>
     <li>Geen open poorten op de pc of router; Caddy is enkel binnen Docker bereikbaar.</li>
-    <li>Single sign-on met Authelia (gebruikersnaam en wachtwoord, geen 2FA).</li>
+    <li>Authelia beschermt alle diensten behalve deze pagina (geen 2FA). Kuma, Ryot en Karakeep vragen daarnaast een eigen login, dus geen volledige single sign-on.</li>
     <li>Databases en zoekindex zitten op interne netwerken.</li>
     <li>De eigen app scheidt data per gebruiker via de <code>Remote-User</code>-header van Authelia.</li>
     <li>Secrets staan in <code>.env</code> en <code>users.yml</code>, niet in Git.</li>

@@ -2,12 +2,26 @@
 
 Repository voor de projectopdracht DevOps: een volledig geautomatiseerde, self-hosted omgeving met reverse proxy, authenticatie, geautomatiseerde backups en een eigen full-stack applicatie.
 
+## Wat werkt en wat niet
+| Adres (`*.tail6912c7.ts.net`) | Dienst | Login | Status |
+|---|---|---|---|
+| `info` | Statische infopagina | geen | werkt |
+| `auth` | Authelia | Authelia | werkt |
+| `subs` | Eigen app (abonnementen, data per gebruiker) | Authelia | werkt |
+| `status` | Uptime Kuma | Authelia + Kuma | werkt |
+| `books` | Ryot + PostgreSQL | Authelia + Ryot | **deels**: zoeken naar boeken en media geeft niets; items zelf aanmaken werkt en wordt in de database bewaard |
+| `bookmarks` | Karakeep + Meilisearch | Authelia + Karakeep | **niet bruikbaar**: pagina laadt, maar inloggen en registreren mislukken (databasefout `no such column: "password"`) |
+
+## Aanmelden
+Er is geen volledige single sign-on. Authelia is één gedeelde toegangslaag voor alle beveiligde diensten, maar Uptime Kuma, Ryot en Karakeep vragen daarna nog hun eigen account. Dit is geen 2FA.
+
+Voor de docent zijn er twee accounts: een docentaccount en een TestAccount met voorbeelddata. De gegevens staan in `Logins.md`, dat apart wordt ingediend. Uptime Kuma ondersteunt maar één account.
+
 ## Architectuur
 * **Publieke toegang:** Tailscale Funnel, één container per hostnaam (`auth`, `info`, `subs`, `status`, `bookmarks`, `books`)
 * **Reverse proxy:** Caddy (HTTP binnen Docker; TLS eindigt in de Tailscale-containers)
-* **Authenticatie:** Authelia, single sign-on via `forward_auth` (zonder 2FA); `info` is publiek
+* **Authenticatie:** Authelia via `forward_auth` (zonder 2FA) als gedeelde toegangslaag; `info` is publiek
 * **Eigen applicatie:** abonnementen bijhouden. Vue 3 + Nginx (proxyt `/api`), .NET 10 Minimal API, EF Core, PostgreSQL
-* **Diensten:** Uptime Kuma, Karakeep (+ Meilisearch), Ryot
 * **Netwerken:** `proxy_net`, en intern `backend_net` en `karakeep_net`
 * **CI:** GitHub Actions bouwt de eigen images en pusht ze naar GHCR. Deployen gebeurt manueel.
 
@@ -19,6 +33,8 @@ Repository voor de projectopdracht DevOps: een volledig geautomatiseerde, self-h
 4. `docker compose up -d --build`
 
 ## Backup en restore
+Scripts zijn aanwezig; nog niet getest op de echte omgeving.
+
 ```bash
 bash infrastructure/backups/backup.sh
 bash infrastructure/backups/restore.sh backups/<bestand>.tar.gz.enc
