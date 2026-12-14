@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # Gebruik: bash infrastructure/backups/restore.sh backups/backup_X.tar.gz.enc
 set -euo pipefail
 export MSYS_NO_PATHCONV=1

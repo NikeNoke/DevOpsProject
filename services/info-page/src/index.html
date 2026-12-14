@@ -55,7 +55,7 @@ karakeep_net (intern): karakeep --> Meilisearch
 <p>Uptime Kuma controleert de diensten via hun interne Docker-adres en de publieke toegang via het Tailscale-adres.</p>
 
 <h2>Backup en automatisering</h2>
-<p><code>backup.sh</code> maakt dumps van beide databases en een kopie van de data van Uptime Kuma, Karakeep en Authelia, versleuteld met AES-256. <code>restore.sh</code> zet ze terug.</p>
+<p><code>backup.sh</code> maakt dumps van beide databases en een kopie van de data van Uptime Kuma, Karakeep en Authelia, versleuteld met AES-256. <code>restore.sh</code> zet ze terug. Deze scripts zijn niet getest en niet ingepland: er is nog geen werkende backupstrategie.</p>
 <p>Deployen gebeurt met <code>docker compose up -d --build</code>. GitHub Actions bouwt de eigen images en publiceert ze op GHCR.</p>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # Self-Hosted DevOps Infrastructuur & Applicatie
 
-Repository voor de projectopdracht DevOps: een volledig geautomatiseerde, self-hosted omgeving met reverse proxy, authenticatie, geautomatiseerde backups en een eigen full-stack applicatie.
+Repository voor de projectopdracht DevOps: een self-hosted omgeving met reverse proxy, authenticatie en een eigen full-stack applicatie.
 
 ## Wat werkt en wat niet
 | Adres (`*.tail6912c7.ts.net`) | Dienst | Login | Status |
@@ -33,7 +33,7 @@ Voor de docent zijn er twee accounts: een docentaccount en een TestAccount met v
 4. `docker compose up -d --build`
 
 ## Backup en restore
-Scripts zijn aanwezig; nog niet getest op de echte omgeving.
+**Er is nog geen werkende backupstrategie.** Er staan scripts in de repository, maar ze zijn niet getest op de echte omgeving, niet ingepland en er wordt niet automatisch een externe kopie gemaakt.
 
 ```bash
 bash infrastructure/backups/backup.sh
@@ -45,3 +45,13 @@ Bevat beide databases en de data van Uptime Kuma, Karakeep en Authelia. De zoeki
 * Geen poorten open op de host.
 * Secrets staan in `.env` en `users.yml` (beide in `.gitignore`).
 * Databases zijn enkel intern bereikbaar.
+
+## Wat niet voldaan of onvolledig is
+* **Gescheiden netwerken (niet volledig voldaan):** PostgreSQL en Meilisearch zitten op interne netwerken, maar alle webdiensten delen `proxy_net` en kunnen dus onderling praten. Daardoor kan een andere container op dat netwerk de backend rechtstreeks aanspreken met een zelfgekozen `Remote-User`-header.
+* **Backup:** geen werkende strategie (zie hierboven).
+* **Automatisering:** `ci-cd.yml` bouwt en publiceert enkel de eigen images. Er is geen automatische deploy, en er is niet gewerkt met aparte branches, pull requests en merges tijdens de ontwikkeling. Tailscale, `.env`, `users.yml`, accounts en monitors worden manueel ingesteld.
+* **Versies:** Ryot gebruikt de bewegende tag `v10` en is dus niet vastgepind.
+* **Database:** de eigen app en Ryot gebruiken dezelfde databasegebruiker.
+
+
+### Ik heb voor een groot deel van de code en documentatie gebruikgemaakt van een AI-assistent en agentic engeneering (Claude&Gemini).
