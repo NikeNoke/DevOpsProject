@@ -14,6 +14,8 @@ access_control:
       policy: one_factor
 
 session:
+  inactivity: '1h' # standard 15m
+  expiration: '4h' # standard 1h
   cookies:
     - domain: '{{ env "DOMAIN" }}'
       authelia_url: 'https://auth.{{ env "DOMAIN" }}'

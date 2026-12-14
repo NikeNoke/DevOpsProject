@@ -22,9 +22,9 @@
     <tr><th>Adres</th><th>Dienst</th><th>Waarom</th><th>Toegang</th></tr>
     <tr><td>info.</td><td>Deze pagina (Nginx)</td><td>Uitleg van de setup</td><td>publiek</td></tr>
     <tr><td>auth.</td><td>Authelia</td><td>Eén login voor alles</td><td>login</td></tr>
-    <tr><td>subs.</td><td>Eigen app: Vue + .NET 10 + PostgreSQL</td><td>Zicht op wat mijn abonnementen kosten</td><td>SSO</td></tr>
+    <tr><td>subs.</td><td>Eigen app: Vue + .NET 10 + PostgreSQL</td><td>Zicht op wat mijn abonnementen kosten; elke gebruiker ziet enkel zijn eigen lijst</td><td>SSO</td></tr>
     <tr><td>status.</td><td>Uptime Kuma</td><td>Zien of alle diensten online zijn</td><td>SSO</td></tr>
-    <tr><td>bookmarks.</td><td>Karakeep + Meilisearch</td><td>Links bewaren en doorzoeken</td><td>SSO</td></tr>
+    <tr><td>bookmarks.</td><td>Karakeep + Meilisearch</td><td>Links bewaren en doorzoeken (inloggen in Karakeep werkt momenteel niet)</td><td>SSO</td></tr>
     <tr><td>books.</td><td>Ryot + PostgreSQL</td><td>Boeken en media bijhouden</td><td>SSO</td></tr>
 </table>
 
@@ -47,8 +47,12 @@ karakeep_net (intern): karakeep --> Meilisearch
     <li>Geen open poorten op de pc of router; Caddy is enkel binnen Docker bereikbaar.</li>
     <li>Single sign-on met Authelia (gebruikersnaam en wachtwoord, geen 2FA).</li>
     <li>Databases en zoekindex zitten op interne netwerken.</li>
+    <li>De eigen app scheidt data per gebruiker via de <code>Remote-User</code>-header van Authelia.</li>
     <li>Secrets staan in <code>.env</code> en <code>users.yml</code>, niet in Git.</li>
 </ul>
+
+<h2>Monitoring</h2>
+<p>Uptime Kuma controleert de diensten via hun interne Docker-adres en de publieke toegang via het Tailscale-adres.</p>
 
 <h2>Backup en automatisering</h2>
 <p><code>backup.sh</code> maakt dumps van beide databases en een kopie van de data van Uptime Kuma, Karakeep en Authelia, versleuteld met AES-256. <code>restore.sh</code> zet ze terug.</p>

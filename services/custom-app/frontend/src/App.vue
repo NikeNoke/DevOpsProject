@@ -2,13 +2,14 @@
 import { onMounted, ref } from 'vue'
 
 type Sub = { id: number; name: string; category: string; price: number; yearly: boolean; active: boolean }
-type Summary = { monthly: number; yearly: number; count: number; categories: { name: string; monthly: number }[] }
+type Summary = { user: string; monthly: number; yearly: number; count: number; categories: { name: string; monthly: number }[] }
 
 const empty = () => ({ id: 0, name: '', category: '', price: 0, yearly: false, active: true })
 const subs = ref<Sub[]>([])
-const summary = ref<Summary>({ monthly: 0, yearly: 0, count: 0, categories: [] })
+const summary = ref<Summary>({ user: '', monthly: 0, yearly: 0, count: 0, categories: [] })
 const form = ref<Sub>(empty())
 const error = ref('')
+const logout = `https://${location.hostname.replace(/^subs\./, 'auth.')}/logout`
 const euro = (n: number) => n.toLocaleString('nl-BE', { style: 'currency', currency: 'EUR' })
 
 async function api(path = '', method = 'GET', body?: Sub) {
@@ -49,6 +50,7 @@ onMounted(() => run())
 <template>
   <main>
     <h1>Subscription tracker</h1>
+    <p v-if="summary.user">Logged in as <strong>{{ summary.user }}</strong> · <a :href="logout">Log out</a></p>
 
     <section class="cards">
       <div><small>Per month</small><strong>{{ euro(summary.monthly) }}</strong></div>

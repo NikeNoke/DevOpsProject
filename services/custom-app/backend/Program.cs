@@ -5,12 +5,16 @@ builder.Services.AddDbContext<Db>(o => o.UseNpgsql(builder.Configuration.GetConn
 var app = builder.Build();
 
 // Create the tables; retry while the database is still starting
-for (var attempt = 1; ; attempt++)
+for (var attempt = 1;; attempt++)
 {
     try
     {
         using var scope = app.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<Db>().Database.EnsureCreated();
+        var database = scope.ServiceProvider.GetRequiredService<Db>().Database;
+        database.EnsureCreated();
+        // Older tables have no owner column yet
+        database.ExecuteSqlRaw(
+            """ALTER TABLE "Subscriptions" ADD COLUMN IF NOT EXISTS "Owner" text NOT NULL DEFAULT ''""");
         break;
     }
     catch (Exception) when (attempt < 10)
@@ -24,14 +28,27 @@ app.MapGet("/health", async (Db db) =>
 
 var api = app.MapGroup("/api/subscriptions");
 
-api.MapGet("/", (Db db) => db.Subscriptions.OrderBy(s => s.Name).ToListAsync());
+// Authelia sends the logged in user in the Remote-User header (through Caddy and Nginx)
+api.AddEndpointFilter(async (context, next) =>
+    string.IsNullOrEmpty(User(context.HttpContext.Request))
+        ? Results.Unauthorized()
+        : await next(context));
 
-api.MapGet("/summary", async (Db db) =>
+static string User(HttpRequest request) => request.Headers["Remote-User"].ToString();
+
+api.MapGet("/", (HttpRequest request, Db db) =>
 {
-    var active = await db.Subscriptions.Where(s => s.Active).ToListAsync();
+    var user = User(request);
+    return db.Subscriptions.Where(s => s.Owner == user).OrderBy(s => s.Name).ToListAsync();
+});
+api.MapGet("/summary", async (HttpRequest request, Db db) =>
+{
+    var user = User(request);
+    var active = await db.Subscriptions.Where(s => s.Owner == user && s.Active).ToListAsync();
     var monthly = active.Sum(s => s.Monthly);
     return new
     {
+        User = user,
         Monthly = Math.Round(monthly, 2),
         Yearly = Math.Round(monthly * 12, 2),
         Count = active.Count,
@@ -41,30 +58,33 @@ api.MapGet("/summary", async (Db db) =>
     };
 });
 
-api.MapPost("/", async (Input input, Db db) =>
+api.MapPost("/", async (Input input, HttpRequest request, Db db) =>
 {
     if (input.Error() is { } error) return Results.BadRequest(error);
-    var sub = new Subscription();
+    var sub = new Subscription { Owner = User(request) };
     input.CopyTo(sub);
     db.Add(sub);
     await db.SaveChangesAsync();
     return Results.Created($"/api/subscriptions/{sub.Id}", sub);
 });
 
-api.MapPut("/{id:int}", async (int id, Input input, Db db) =>
+api.MapPut("/{id:int}", async (int id, Input input, HttpRequest request, Db db) =>
 {
     if (input.Error() is { } error) return Results.BadRequest(error);
-    var sub = await db.Subscriptions.FindAsync(id);
+    var user = User(request);
+    var sub = await db.Subscriptions.FirstOrDefaultAsync(s => s.Id == id && s.Owner == user);
     if (sub is null) return Results.NotFound();
     input.CopyTo(sub);
     await db.SaveChangesAsync();
     return Results.Ok(sub);
 });
 
-api.MapDelete("/{id:int}", async (int id, Db db) =>
-    await db.Subscriptions.Where(s => s.Id == id).ExecuteDeleteAsync() > 0
-        ? Results.NoContent()
-        : Results.NotFound());
+api.MapDelete("/{id:int}", async (int id, HttpRequest request, Db db) =>
+{
+    var user = User(request);
+    var deleted = await db.Subscriptions.Where(s => s.Id == id && s.Owner == user).ExecuteDeleteAsync();
+    return deleted > 0 ? Results.NoContent() : Results.NotFound();
+});
 
 app.Run();
 
@@ -89,6 +109,10 @@ record Input(string? Name, string? Category, decimal Price, bool Yearly, bool Ac
 class Subscription
 {
     public int Id { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Owner { get; set; } = "";
+
     public string Name { get; set; } = "";
     public string Category { get; set; } = "Other";
     public decimal Price { get; set; }
